@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>💎 LINE返信アシスタント</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, sans-serif;
+      background: #0d0d0d;
+      color: #fff;
+      min-height: 100vh;
+      padding-bottom: 40px;
+    }
+    .header {
+      background: linear-gradient(135deg, #1a0010, #3d0020);
+      padding: 20px;
+      text-align: center;
+      border-bottom: 2px solid #c0392b;
+    }
+    .header h1 { font-size: 18px; color: #fff; letter-spacing: 2px; }
+    .header p { font-size: 11px; color: #aaa; margin-top: 4px; }
+    .container { max-width: 480px; margin: 0 auto; padding: 16px; }
+
+    .card {
+      background: #1a1a1a;
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 12px;
+      border: 1px solid #333;
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: bold;
+      color: #e74c3c;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* お客さんメモ */
+    .memo-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .memo-item label {
+      display: block;
+      font-size: 11px;
+      color: #888;
+      margin-bottom: 4px;
+    }
+    .memo-item input, .memo-item select {
+      width: 100%;
+      background: #2a2a2a;
+      border: 1px solid #444;
+      border-radius: 8px;
+      padding: 8px 10px;
+      color: #fff;
+      font-size: 13px;
+    }
+    .memo-full { grid-column: 1 / -1; }
+    .memo-full input {
+      width: 100%;
+      background: #2a2a2a;
+      border: 1px solid #444;
+      border-radius: 8px;
+      padding: 8px 10px;
+      color: #fff;
+      font-size: 13px;
+    }
+
+    /* タグ選択 */
+    .tag-group { margin-bottom: 10px; }
+    .tag-group label { font-size: 11px; color: #888; display: block; margin-bottom: 6px; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tag {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid #444;
+      background: #2a2a2a;
+      color: #aaa;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tag.selected {
+      background: #c0392b;
+      border-color: #c0392b;
+      color: #fff;
+    }
+
+    /* LINEメッセージ入力 */
+    textarea {
+      width: 100%;
+      background: #2a2a2a;
+      border: 1px solid #444;
+      border-radius: 10px;
+      padding: 10px;
+      color: #fff;
+      font-size: 14px;
+      resize: none;
+      height: 80px;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 14px;
+      border-radius: 12px;
+      border: none;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      background: linear-gradient(135deg, #c0392b, #e74c3c);
+      color: #fff;
+      margin-top: 4px;
+      letter-spacing: 1px;
+    }
+    .btn:disabled { opacity: 0.5; }
+
+    .result-card {
+      background: #1a1a1a;
+      border-radius: 16px;
+      padding: 16px;
+      margin-top: 12px;
+      border: 1px solid #c0392b;
+      display: none;
+    }
+    .result-title {
+      font-size: 13px;
+      font-weight: bold;
+      color: #e74c3c;
+      margin-bottom: 12px;
+    }
+    .reply-box {
+      background: #242424;
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 8px;
+      position: relative;
+    }
+    .reply-num { font-size: 11px; color: #888; margin-bottom: 4px; }
+    .reply-text { font-size: 15px; color: #fff; line-height: 1.5; padding-right: 50px; }
+    .copy-btn {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: #333;
+      border: 1px solid #555;
+      color: #aaa;
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: #c0392b; color: #fff; border-color: #c0392b; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>💎 LINE返信アシスタント</h1>
+    <p>入力するほど精度が上がる</p>
+  </div>
+
+  <div class="container">
+
+    <!-- お客さんの基本情報 -->
+    <div class="card">
+      <div class="card-title">👤 お客さんの情報</div>
+
+      <div class="memo-grid">
+        <div class="memo-item">
+          <label>呼び方・あだ名</label>
+          <input id="nickname" type="text" placeholder="例：田中さん、たなかん">
+        </div>
+        <div class="memo-item">
+          <label>来店回数</label>
+          <select id="visit-count">
+            <option value="初回">初回</option>
+            <option value="2〜3回">2〜3回</option>
+            <option value="常連">常連</option>
+          </select>
+        </div>
+        <div class="memo-item">
+          <label>最後に来た</label>
+          <select id="last-visit">
+            <option value="数日前">数日前</option>
+            <option value="1週間前">1週間前</option>
+            <option value="2週間以上前">2週間以上前</option>
+            <option value="1ヶ月以上前">1ヶ月以上前</option>
+          </select>
+        </div>
+        <div class="memo-item">
+          <label>仕事・年齢層</label>
+          <input id="job" type="text" placeholder="例：会社員、40代社長">
+        </div>
+        <div class="memo-full">
+          <label>前回話したこと・趣味・特徴</label>
+          <input id="memo" type="text" placeholder="例：釣り好き、仕事で悩んでた、子供の話してた">
+        </div>
+      </div>
+
+      <!-- お客さんのタイプ -->
+      <div class="tag-group">
+        <label>性格タイプ（複数OK）</label>
+        <div class="tags" id="type-tags">
+          <span class="tag" data-value="甘えたい系">甘えたい</span>
+          <span class="tag" data-value="話聞いてほしい系">話聞いてほしい</span>
+          <span class="tag" data-value="プライド高め">プライド高め</span>
+          <span class="tag" data-value="ガチ恋気味">ガチ恋気味</span>
+          <span class="tag" data-value="ドライ・クール">ドライ</span>
+          <span class="tag" data-value="お金に細かい">ケチ</span>
+          <span class="tag" data-value="明るい・ノリいい">ノリいい</span>
+          <span class="tag" data-value="病み気味">病み気味</span>
+        </div>
+      </div>
+
+      <!-- 今の状態 -->
+      <div class="tag-group">
+        <label>今の状態（複数OK）</label>
+        <div class="tags" id="status-tags">
+          <span class="tag" data-value="仕事が忙しい">仕事忙しい</span>
+          <span class="tag" data-value="既読スルー気味">既読スルー気味</span>
+          <span class="tag" data-value="お金ない">お金ない</span>
+          <span class="tag" data-value="嫉妬している">嫉妬してる</span>
+          <span class="tag" data-value="テンション高め">テンション高め</span>
+          <span class="tag" data-value="落ち込んでいる">落ち込んでる</span>
+        </div>
+      </div>
+
+      <!-- ゴール -->
+      <div class="tag-group">
+        <label>今回の目的</label>
+        <div class="tags" id="goal-tags">
+          <span class="tag selected" data-value="今すぐ来店させたい">今すぐ来店</span>
+          <span class="tag" data-value="今月中に来店させたい">今月中に来店</span>
+          <span class="tag" data-value="同伴を取り付けたい">同伴</span>
+          <span class="tag" data-value="関係を温めたい">関係を温める</span>
+          <span class="tag" data-value="沼らせたい">沼らせる</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- LINEメッセージ -->
+    <div class="card">
+      <div class="card-title">📩 届いたLINE</div>
+      <textarea id="line-message" placeholder="お客さんから届いたメッセージをそのまま貼り付けて"></textarea>
+    </div>
+
+    <button class="btn" onclick="generateReply()">返信を生成する 💌</button>
+
+    <!-- 結果 -->
+    <div class="result-card" id="result">
+      <div class="result-title">✨ 3連投テキスト</div>
+      <div class="reply-box">
+        <div class="reply-num">1通目 ｜ 共感・リアクション</div>
+        <div class="reply-text" id="reply-1"></div>
+        <button class="copy-btn" onclick="copyText('reply-1', this)">コピー</button>
+      </div>
+      <div class="reply-box">
+        <div class="reply-num">2通目 ｜ プライベート感・特別感</div>
+        <div class="reply-text" id="reply-2"></div>
+        <button class="copy-btn" onclick="copyText('reply-2', this)">コピー</button>
+      </div>
+      <div class="reply-box">
+        <div class="reply-num">3通目 ｜ 来店につなげる一言</div>
+        <div class="reply-text" id="reply-3"></div>
+        <button class="copy-btn" onclick="copyText('reply-3', this)">コピー</button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // タグ選択
+    document.querySelectorAll('.tags').forEach(group => {
+      const isGoal = group.id === 'goal-tags';
+      group.querySelectorAll('.tag').forEach(tag => {
+        tag.addEventListener('click', () => {
+          if (isGoal) {
+            group.querySelectorAll('.tag').forEach(t => t.classList.remove('selected'));
+            tag.classList.add('selected');
+          } else {
+            tag.classList.toggle('selected');
+          }
+        });
+      });
+    });
+
+    function getSelectedTags(groupId) {
+      return [...document.querySelectorAll(`#${groupId} .tag.selected`)]
+        .map(t => t.dataset.value).join('・');
+    }
+
+    async function generateReply() {
+      const nickname = document.getElementById('nickname').value;
+      const visitCount = document.getElementById('visit-count').value;
+      const lastVisit = document.getElementById('last-visit').value;
+      const job = document.getElementById('job').value;
+      const memo = document.getElementById('memo').value;
+      const types = getSelectedTags('type-tags');
+      const statuses = getSelectedTags('status-tags');
+      const goal = getSelectedTags('goal-tags');
+      const message = document.getElementById('line-message').value;
+
+      if (!message) {
+        alert('届いたLINEを入力してください');
+        return;
+      }
+
+      const btn = document.querySelector('.btn');
+      btn.disabled = true;
+      btn.textContent = '生成中...';
+
+      try {
+        const response = await fetch('/api/generate-reply', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nickname, visitCount, lastVisit, job, memo, types, statuses, goal, message }),
+        });
+
+        const data = await response.json();
+        document.getElementById('reply-1').textContent = data.reply1;
+        document.getElementById('reply-2').textContent = data.reply2;
+        document.getElementById('reply-3').textContent = data.reply3;
+        document.getElementById('result').style.display = 'block';
+        document.getElementById('result').scrollIntoView({ behavior: 'smooth' });
+
+      } catch (error) {
+        alert('エラーが発生しました。もう一度試してください。');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '返信を生成する 💌';
+      }
+    }
+
+    function copyText(id, btn) {
+      navigator.clipboard.writeText(document.getElementById(id).textContent).then(() => {
+        btn.textContent = '完了✓';
+        setTimeout(() => btn.textContent = 'コピー', 1200);
+      });
+    }
+  </script>
+</body>
+</html>
